@@ -8,14 +8,22 @@ import {
   useSpring,
   useTransform,
 } from 'motion/react';
+import { usePortfolio } from './PortfolioContext';
 
 const FLIGHT_PATH = 'M -60 300 C 200 80, 520 500, 720 380 S 1120 120, 1560 310';
 
 export default function ScrollPaperPlane() {
+  const { theme } = usePortfolio();
   const prefersReducedMotion = useReducedMotion();
   const pathRef = useRef(null);
   const dirRef = useRef(1);
   const [pathLength, setPathLength] = useState(1850);
+
+  const isLight = theme === 'light';
+  const accentColor = isLight ? '#0694db' : '#d97724';
+  const foldShade = isLight ? '#0369a1' : '#9a4f12';
+  const lowerWing = isLight ? '#38bdf8' : '#fbbf24';
+  const guideColor = isLight ? '#64748b' : '#a1a1aa';
 
   const { scrollYProgress } = useScroll();
 
@@ -27,20 +35,18 @@ export default function ScrollPaperPlane() {
   const y = useSpring(rawY, { stiffness: 180, damping: 28, mass: 0.35 });
   const rotate = useSpring(rawAngle, { stiffness: 95, damping: 20, mass: 0.4 });
 
-  // Drawn trail dash offset + opacity envelopes (dims gently over the lime CTA band)
   const dashOffset = useTransform(scrollYProgress, [0, 1], [pathLength, 0]);
   const planeOpacity = useTransform(
     scrollYProgress,
-    [0, 0.04, 0.72, 0.8, 0.88, 0.94, 1],
-    [0, 1, 1, 0.28, 0.85, 0.85, 0]
+    [0, 0.04, 0.92, 1],
+    [0, 1, 1, 0]
   );
   const ringOpacity = useTransform(
     scrollYProgress,
-    [0, 0.04, 0.72, 0.8, 0.88, 0.94, 1],
-    [0, 0.5, 0.5, 0.14, 0.45, 0.45, 0]
+    [0, 0.04, 0.92, 1],
+    [0, 0.5, 0.5, 0]
   );
 
-  // Traveling light pulse along the already-drawn contrail
   const pulseOffset = useMotionValue(0);
 
   useEffect(() => {
@@ -80,7 +86,6 @@ export default function ScrollPaperPlane() {
       const dx = ahead.x - behind.x;
       const dy = ahead.y - behind.y;
       if (Math.abs(dx) > 0.001 || Math.abs(dy) > 0.001) {
-        // +39 deg aligns the paper plane nose (which points upper-right at ~-39 deg)
         const baseTangent = (Math.atan2(dy, dx) * 180) / Math.PI + 39;
         const turn = dirRef.current === -1 ? 180 : 0;
         rawAngle.set(baseTangent + turn);
@@ -146,46 +151,45 @@ export default function ScrollPaperPlane() {
         </defs>
 
         <g clipPath="url(#paper-plane-clip)">
-          {/* Hidden measurement path */}
           <path ref={pathRef} d={FLIGHT_PATH} fill="none" stroke="none" />
 
-          {/* 1. Faint Dashed Trajectory Guide Ahead */}
+          {/* Faint Dashed Trajectory Guide Ahead */}
           <path
             d={FLIGHT_PATH}
-            stroke="#9fb4d8"
+            stroke={guideColor}
             strokeWidth="1"
             fill="none"
             strokeDasharray="5 10"
-            opacity="0.14"
+            opacity="0.18"
           />
 
           {!prefersReducedMotion && (
             <>
-              {/* 2. Scroll-Drawn Glowing Solid Contrail */}
+              {/* Scroll-Drawn Glowing Solid Contrail */}
               <motion.path
                 d={FLIGHT_PATH}
-                stroke="#38bdf8"
+                stroke={accentColor}
                 strokeWidth="1.5"
                 fill="none"
                 strokeLinecap="round"
                 strokeDasharray={pathLength}
                 filter="url(#paper-trail-glow)"
-                style={{ strokeDashoffset: dashOffset, opacity: 0.36 }}
+                style={{ strokeDashoffset: dashOffset, opacity: 0.42 }}
               />
 
-              {/* 3. Traveling Light Pulse Along Drawn Trail */}
+              {/* Traveling Light Pulse Along Drawn Trail */}
               <motion.path
                 d={FLIGHT_PATH}
-                stroke="rgba(56, 189, 248, 0.55)"
-                strokeWidth="1.5"
+                stroke={accentColor}
+                strokeWidth="1.8"
                 fill="none"
                 strokeLinecap="round"
                 strokeDasharray="44 520"
                 mask="url(#drawn-trail-mask)"
-                style={{ strokeDashoffset: pulseOffset }}
+                style={{ strokeDashoffset: pulseOffset, opacity: 0.65 }}
               />
 
-              {/* 4. Origami Paper Plane + Outer Ring + Nose Beacon */}
+              {/* Origami Paper Plane + Outer Ring + Nose Beacon */}
               <motion.g
                 filter="url(#paper-plane-glow)"
                 style={{
@@ -201,36 +205,31 @@ export default function ScrollPaperPlane() {
                   cy="0"
                   r="28"
                   fill="none"
-                  stroke="#38bdf8"
+                  stroke={accentColor}
                   strokeWidth="1"
                   style={{ opacity: ringOpacity }}
                 />
 
                 <g transform="scale(0.1) translate(-252 -216)">
-                  {/* Main Upper Wing */}
-                  <polygon points="491.2,35 8.8,285.4 152.4,339" fill="#38bdf8" />
-                  {/* Inner Shaded Fold */}
+                  <polygon points="491.2,35 8.8,285.4 152.4,339" fill={accentColor} />
                   <path
                     d="M155.2,342.2l47.6,137.2l68.4-99.2l-48.4-20.4l0,0L494,36.6L155.2,342.2L155.2,342.2z"
-                    fill="#0284c7"
+                    fill={foldShade}
                   />
-                  {/* Lower Wing */}
                   <path
                     d="M423.6,441l77.2-408L228.4,359.4L423.6,441z"
-                    fill="#9fb4d8"
+                    fill={lowerWing}
                     opacity="0.88"
                   />
-                  {/* Crisp Edge Highlights */}
                   <polygon
                     points="491.2,35 8.8,285.4 152.4,339"
                     fill="none"
-                    stroke="rgba(245,245,245,0.45)"
+                    stroke="rgba(255,255,255,0.45)"
                     strokeWidth="6"
                   />
                 </g>
 
-                {/* Bright Nose Beacon */}
-                <circle cx="24" cy="-18" r="2.2" fill="#f5f5f5" />
+                <circle cx="24" cy="-18" r="2.2" fill="#ffffff" />
               </motion.g>
             </>
           )}
